@@ -74,7 +74,9 @@ extern "C" int xhptdc8_close()
 		return XHPTDC8_WRONG_STATE;
 	}
 	// make sure the device is no longer capturing data
-	xhptdc8_stop_capture(); //$$ not found in original driver code
+	if (mngr.state == ManagerState::CAPTURING || mngr.state == ManagerState::PAUSED)
+		xhptdc8_stop_capture();
+	// Closing the simulated device returns the manager to UNINITIALIZED.
 	mngr.state = ManagerState::UNINITIALIZED ; // CLOSED;
 	mngr.dev_state = DeviceState::CLOSED ;
 	return XHPTDC8_OK;
@@ -137,6 +139,7 @@ extern "C" int xhptdc8_init(xhptdc8_manager_init_parameters* params)
 	int error_code = xhptdc8_get_default_init_parameters(&(mngr.params));
 	if (XHPTDC8_OK == error_code)
 	{
+		// Successful simulated initialization advances the manager to INITIALIZED.
 		mngr.state = ManagerState::INITIALIZED ;
 	}
 	mngr.dev_state = DeviceState::INITIALIZED ;
@@ -217,7 +220,7 @@ extern "C" int xhptdc8_get_fast_info(int index, xhptdc8_fast_info* info)
 	info->pcie_pwr_mgmt = 0 ; // Always 0.
 	info->pcie_link_width = 1 ; // Should always be 1 for the xHPTDC8.
 	info->pcie_max_payload = 0 ;
-	info->state = XHPTDC8_DEVICE_STATE_CREATED; // Dummy value
+	info->state = mngr.dev_state;
 	
 	return XHPTDC8_OK;
 }
@@ -357,10 +360,13 @@ extern "C" int xhptdc8_configure(xhptdc8_manager_configuration* mgr_cfg)
 		return XHPTDC8_INVALID_ARGUMENTS;
 
 	CHECK_MANAGER_STATE_OR(ManagerState::INITIALIZED, ManagerState::CONFIGURED);
-	mngr.state = ManagerState::CONFIGURED;
 
 	// Copy the structure, don't do '=', as the caller might release its memory at any time
 	memcpy(&(mngr.p_mgr_cfg), mgr_cfg, sizeof(xhptdc8_manager_configuration));
+	mngr.dev_state = DeviceState::CONFIGURED;
+
+	// After all device configurations succeed, set the  manager state
+	mngr.state = ManagerState::CONFIGURED;
 
 	// For *_configure() you just return the status code and ignore the configuration.
 	return XHPTDC8_OK;
@@ -466,7 +472,8 @@ extern "C" int xhptdc8_get_current_configuration(xhptdc8_manager_configuration *
 */
 extern "C" int xhptdc8_start_capture()
 {
-	if (mngr.dev_state == DeviceState::CREATED || mngr.dev_state == ManagerState::INITIALIZED) {
+	CHECK_MANAGER_STATE(ManagerState::CONFIGURED);
+	if (mngr.dev_state == DeviceState::CREATED || mngr.dev_state == DeviceState::INITIALIZED) {
 		_set_last_error_internal(ERR_MSG_DEVICE_NOT_CONF);
 		return XHPTDC8_WRONG_STATE;
 	}
@@ -490,17 +497,20 @@ extern "C" int xhptdc8_start_capture()
 	mngr.read_hits_count = 0;
 	mngr.last_read_time = 0;
 	mngr.dev_state = DeviceState::CAPTURING;
+	// After all devices start capturing successfully, set the manager state.
+	mngr.state = ManagerState::CAPTURING;
 
 	return XHPTDC8_OK;
 }
 
 /*
 * Pause a started data acquisition.Pauseand continue have less overhead than start
-* and stop but don’t allow for a configuration change.
+* and stop but donï¿½t allow for a configuration change.
 */
 extern "C" int xhptdc8_pause_capture()
 {
-	if (mngr.state != ManagerState::CAPTURING) {
+	CHECK_MANAGER_STATE(ManagerState::CAPTURING);
+	if (mngr.dev_state != DeviceState::CAPTURING) {
 		_set_last_error_internal(ERR_MSG_DEVICE_IS_NOT_CAPURING);
 		return XHPTDC8_WRONG_STATE;
 	}
@@ -511,6 +521,8 @@ extern "C" int xhptdc8_pause_capture()
 		mngr.start_capture_time) ;
 	mngr.start_capture_time = 0 ;
 
+	mngr.dev_state = DeviceState::PAUSED;
+	// After all devices pause successfully, set the manager state.
 	mngr.state = ManagerState::PAUSED;
 	return XHPTDC8_OK;
 }
@@ -518,11 +530,12 @@ extern "C" int xhptdc8_pause_capture()
 /*
 * Call this to resume data acquisition after a call to xhptdc8_pause_capture().
 * Pause and continue have less overhead than start and stop 
-* but don’t allow for a configuration change.
+* but donï¿½t allow for a configuration change.
 */
 extern "C" int xhptdc8_continue_capture()
 {
-	if (mngr.state != ManagerState::PAUSED) {
+	CHECK_MANAGER_STATE(ManagerState::PAUSED);
+	if (mngr.dev_state != DeviceState::PAUSED) {
 		_set_last_error_internal(ERR_MSG_DEVICE_IS_NOT_PAUSED);
 		return XHPTDC8_WRONG_STATE;
 	}
@@ -531,6 +544,8 @@ extern "C" int xhptdc8_continue_capture()
 	GetSystemTime(&time);
 	mngr.start_capture_time = (time.wSecond * 1000) + time.wMilliseconds;
 
+	mngr.dev_state = DeviceState::CAPTURING;
+	// After all devices resume capturing successfully, set the manager state.
 	mngr.state = ManagerState::CAPTURING;
 	return XHPTDC8_OK;
 }
@@ -540,14 +555,10 @@ extern "C" int xhptdc8_continue_capture()
 */
 extern "C" int xhptdc8_stop_capture()
 {
-	/*
-	* Driver code doesn't validate the state, so does this code
-	if (mngr.state != ManagerState::CAPTURING) {
-		_set_last_error_internal(ERR_MSG_DEVICE_IS_NOT_CAPURING);
-		return XHPTDC8_WRONG_STATE;
-	}
-	*/
+	CHECK_MANAGER_STATE_OR(ManagerState::CAPTURING, ManagerState::PAUSED);
 
+	// Controls elapsed-time accumulation. When paused, pause_capture() has already
+	// accumulated capture time, so skip this calculation and still return to CONFIGURED.
 	if (ManagerState::CAPTURING == mngr.state)
 	{
 		SYSTEMTIME time;
@@ -557,6 +568,8 @@ extern "C" int xhptdc8_stop_capture()
 		mngr.start_capture_time = 0;
 	}
 
+	mngr.dev_state = DeviceState::CONFIGURED;
+	// After all devices stop successfully, return the manager to CONFIGURED.
 	mngr.state = ManagerState::CONFIGURED;
 	return XHPTDC8_OK;
 }
