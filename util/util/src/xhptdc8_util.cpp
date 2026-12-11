@@ -193,10 +193,11 @@ const char *xhptdc8_get_err_message(int err_code) {
     }
 }
 
-
+// Prepare the selected device and the manager's grouping settings in memory.
+// The caller applies the changes with xhptdc8_configure.
 int xhptdc8_update_config_for_grouping_mode(int index, xhptdc8_manager_configuration *mgr_cfg, float threshold,
                                             int64_t range_start, int64_t range_stop, crono_bool_t rising /*=false*/,
-                                            crono_bool_t ingore_empty_events /*=false*/) {
+                                            crono_bool_t ignore_empty_events /*=false*/) {
     if (nullptr == mgr_cfg || index < 0) {
         return CRONO_INVALID_ARGUMENTS;
     }
@@ -206,7 +207,8 @@ int xhptdc8_update_config_for_grouping_mode(int index, xhptdc8_manager_configura
         mgr_cfg->device_configs[index].channel[i].enable = true;
     }
 
-    // Enable grouping
+    // Use channel 0 to start groups and as the timestamp reference.
+    // Use a single trigger with no dead time, required window hit, veto, or overlap.
     mgr_cfg->grouping.enabled = true;
     mgr_cfg->grouping.trigger_channel = 0;
     mgr_cfg->grouping.zero_channel = -1;
@@ -216,18 +218,18 @@ int xhptdc8_update_config_for_grouping_mode(int index, xhptdc8_manager_configura
     mgr_cfg->grouping.trigger_channel_bitmask = 0;
     mgr_cfg->grouping.veto_mode = 0;
     mgr_cfg->grouping.overlap = false;
+
+    // Grouping window bounds are in picoseconds relative to the trigger.
     mgr_cfg->grouping.range_start = range_start;
     mgr_cfg->grouping.range_stop = range_stop;
-    mgr_cfg->grouping.ignore_empty_events = ingore_empty_events;
+    mgr_cfg->grouping.ignore_empty_events = ignore_empty_events;
 
     // Copy threshold to trigger_threshold for all channels
     for (int i = 0; i < XHPTDC8_TDC_CHANNEL_COUNT; i++) {
         mgr_cfg->device_configs[index].trigger_threshold[i] = threshold;
     }
 
-    // Copy `rising` to channel[i].rising of each channel
-    // If true, set the trigger structure of each channel to rising=true, falling= false.
-    // If false, set the structure to rising=false, falling=true
+    // Select exactly one edge for each trigger input on the device.
     for (int i = 0; i < XHPTDC8_TRIGGER_COUNT; i++) {
         mgr_cfg->device_configs[index].trigger[i].rising = rising;
         mgr_cfg->device_configs[index].trigger[i].falling = !rising;

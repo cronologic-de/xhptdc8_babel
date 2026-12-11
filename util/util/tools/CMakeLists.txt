@@ -67,6 +67,8 @@ target_compile_definitions(${CRONO_TARGET_NAME} PRIVATE
 set_target_properties(${CRONO_TARGET_NAME} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY_DEBUG ${CRONO_BIN_DIR} # for .dll, .so
     RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CRONO_BIN_DIR} # for .dlll, .so
+    LIBRARY_OUTPUT_DIRECTORY_DEBUG ${CRONO_BIN_DIR}
+    LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CRONO_BIN_DIR}
     ARCHIVE_OUTPUT_DIRECTORY_DEBUG ${CRONO_LIB_DIR} # for .lib
     ARCHIVE_OUTPUT_DIRECTORY_RELEASE ${CRONO_LIB_DIR} # for .lib
 )
@@ -80,5 +82,7 @@ ELSEIF (CRONO_GEN_PLATFORM STREQUAL "linux")
     add_compile_options(-fPIC -Wall $<$<CONFIG:Debug>:-g>)
 
     # Link to xhptdc8_driver library 
-    target_link_libraries(${CRONO_TARGET_NAME} libxhptdc8_driver.a)
+    set(CRONO_DRIVER_LIBRARY "libxhptdc8_driver.a" CACHE STRING "Driver library name or full path")
+    target_link_libraries(${CRONO_TARGET_NAME} "${CRONO_DRIVER_LIBRARY}")
+    set_target_properties(${CRONO_TARGET_NAME} PROPERTIES BUILD_RPATH "$ORIGIN")
 ENDIF()

@@ -37,8 +37,8 @@ With the following actions:
 
 ### Compile & Link Settings
 In order to call functions from the utility library, you need to do the following:
-1. Include [`/include/xhptdc8_util.h`](./include/xhptdc8_util.h).
-2. Link to [`/lib/xhptdc8_util.lib`](./lib/xhptdc8_util.lib) for Windows, or [`/bin/libxhptdc8_util.so`](./bin/libxhptdc8_util.so) for Linux.
+1. Include [`xhptdc8_util.h`](../include/xhptdc8_util.h).
+2. Link to [`xhptdc8_util.lib`](../lib/xhptdc8_util.lib) on Windows or [`libxhptdc8_util.so`](../bin/libxhptdc8_util.so) on Linux. Make the utility library available at runtime.
 
 ### `xhptdc8_apply_yaml`
 The purpose of this repository is to make using the [xHPTDC8 time-to-digital converter](https://www.cronologic.de/products/tdcs/xhptdc8-pcie) simpler to use for end users.
@@ -324,48 +324,41 @@ library.
 ```
 
 ### `xhptdc8_update_config_for_grouping_mode`
-Setting up the `xhptdc8_manager_configuration` structure is rather complicated. This API simplifies updating it to use the "Grouping mode".
 
-**Structure updates**
+This helper updates an initialized `xhptdc8_manager_configuration` in place.
+On the selected device it enables all eight TDC channels, sets their
+thresholds, and selects the edge for each trigger input. It enables grouping
+at the manager level and sets channel 0 as the group trigger and timestamp
+reference. It clears the timestamp offset, trigger dead time, additional
+trigger channels, required window hits, veto, and overlap.
 
-It updates the structure as following:
-- All 8 TDC channels are enabled.
-- Grouping is enabled 
-- `trigger_channel` = 0
-- `zero_channel` = -1 
-- `zero_channel_offset` = 0
-- `trigger_deadtime` = 0
-- `window_hit_channels` =0
-- `trigger_channel_bitmask` = 0
-- `veto_mode` = 0
-- `overlap` = false
+| Argument | Meaning |
+| --- | --- |
+| `index` | Zero-based index of the device configuration to update. Use an index for an existing device within `device_configs`. |
+| `mgr_cfg` | Initialized manager configuration, such as one obtained with `xhptdc8_get_default_configuration` or `xhptdc8_get_current_configuration`. |
+| `threshold` | Threshold in volts for all eight TDC channels on the selected device. |
+| `range_start`, `range_stop` | Grouping window bounds in picoseconds relative to the trigger. The start must be less than the stop. Negative bounds allow hits before the trigger. |
+| `rising` | Selects rising edges when `true` and falling edges when `false` (default). |
+| `ignore_empty_events` | Discards groups containing only the trigger when `true`. Defaults to `false`. |
 
-Structure updates as per the arguments values:
-- `threshold`: is copied to `trigger_threshold` for all channels.
-- `range_start` and `range_stop`: are copied to `range_start` and `range_stop`.
-- `rising` (default is `false`): this value is copied to `channel[i].rising` of each channel.
-   - If `true`, it sets the trigger structure of each channel to `rising`=true, `falling`=false.
-   - If `false`, it sets the trigger structure of each channel to `rising`=false, `falling`=true.
-- `ingore_empty_events` (default is `false`): is copied to `ignore_empty_events`.
+The helper returns `CRONO_OK` after updating the configuration, or
+`CRONO_INVALID_ARGUMENTS` for a null configuration pointer or a negative
+index. After it succeeds, call `xhptdc8_configure` to apply the updated
+configuration before starting capture.
 
-**Signature**
+For example, the user-guide example configures the first device with a
+grouping window from 10 ns before the trigger to 120 ns after it. In C++,
+the call uses the default edge and empty-group settings.
 
-This API is of the following signature:
-```C
-XHPTDC8_UTIL_API int xhptdc8_update_config_for_grouping_mode(int index, xhptdc8_manager_configuration *mgr_cfg,
-                                                             float threshold, int64_t range_start, int64_t range_stop,
-                                                             crono_bool_t rising = false,
-                                                             crono_bool_t ingore_empty_events = false);
+```cpp
+int status = xhptdc8_update_config_for_grouping_mode(
+    0, mgr_cfg, XHPTDC8_THRESHOLD_N_NIM, -10000, 120000);
+if (status == CRONO_OK) {
+    status = xhptdc8_configure(mgr_cfg);
+}
 ```
 
-**Prerequisites**
-
-- `mgr_cfg` memory is allocated and initialized. Initialization to default values is an option.
-
-**Return**
-
-- `CRONO_OK`: Successfully updated values in `mgr_cfg`.
-- `CRONO_INVALID_ARGUMENTS`: if any argument is invalid.
+See the [user-guide example](../ug_example/README.md#command-line-options).
 
 ___________________________
 
