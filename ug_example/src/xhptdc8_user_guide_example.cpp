@@ -97,9 +97,12 @@ int configure_xhptdc8(int device_count) {
 }
 
 int update_xhptdc8_configuration_for_grouping(xhptdc8_manager_configuration *current_mgr_cfg) {
-    int error_code = xhptdc8_update_config_for_grouping_mode(0 /*First device*/, current_mgr_cfg,
+    // Enable grouping on channel 0 with a window from -10 ns to +120 ns.
+    // The helper takes picoseconds and defaults to falling edges and retaining trigger-only groups.
+    int error_code = xhptdc8_update_config_for_grouping_mode(0 /* first device */, current_mgr_cfg,
                                                              (float)XHPTDC8_THRESHOLD_N_NIM, -10000, 120000);
     exit_on_fail(error_code, "Error updating config for grouping mode");
+    // Apply the updated manager configuration before starting capture.
     return xhptdc8_configure(current_mgr_cfg);
 }
 

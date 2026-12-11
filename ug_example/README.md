@@ -80,6 +80,29 @@ In a terminal, navigate to `tools\` and run the following command:
 
 ## Run/Debug the Sample
 
+### Command-line options
+
+| Option | Behavior |
+| --- | --- |
+| No option or `-normal` | Run the internally triggered example. |
+| `-group` | Run the example with grouping enabled. |
+| `-yamlentry` | Read YAML from the terminal and apply it to a default configuration with `xhptdc8_apply_yaml`. Enter a tab followed by Enter to submit the YAML. |
+| `-help` | Show the available options. |
+
+In grouping mode, the example retrieves the current manager configuration,
+then calls `xhptdc8_update_config_for_grouping_mode` from `xhptdc8_util.h` for
+device index 0. The helper enables all eight TDC channels on that device,
+sets their threshold to `XHPTDC8_THRESHOLD_N_NIM` (-0.35 V), and enables
+manager-wide grouping. Channel 0 triggers each group and defines its time
+reference. The example uses a window from 10 ns before the trigger to 120 ns
+after it, passed as `-10000` and `120000` picoseconds. The optional arguments
+default to falling-edge detection and retaining trigger-only groups.
+
+After the helper succeeds, the example applies the updated configuration
+with `xhptdc8_configure` before starting capture. The example links against
+`xhptdc8_util.lib` on Windows and `libxhptdc8_util.so` on Linux.
+See the [grouping API reference](../util/README.md#xhptdc8_update_config_for_grouping_mode).
+
 ### Windows
 In a terminal, navigate to `/bin` and run the executable. Alternatively, if you are using Visual Studio, you can run/debug the program from within Visual Studio.
 

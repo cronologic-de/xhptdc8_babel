@@ -2862,7 +2862,9 @@ extern "C" {
     ) -> *const ::std::os::raw::c_char;
 }
 extern "C" {
-    #[doc = " Modifiy config sturcture to use grouping mode"]
+    #[doc = " Enable all TDC channels on the selected device and set their thresholds and trigger edges."]
+    #[doc = " Enable manager-wide grouping using channel 0 and a window relative to the trigger, in picoseconds."]
+    #[doc = " Pass the updated configuration to xhptdc8_configure to apply it."]
     pub fn xhptdc8_update_config_for_grouping_mode(
         index: ::std::os::raw::c_int,
         mgr_cfg: *mut xhptdc8_manager_configuration,
@@ -2870,6 +2872,6 @@ extern "C" {
         range_start: i64,
         range_stop: i64,
         rising: crono_bool_t,
-        ingore_empty_events: crono_bool_t,
+        ignore_empty_events: crono_bool_t,
     ) -> ::std::os::raw::c_int;
 }

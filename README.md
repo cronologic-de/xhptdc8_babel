@@ -31,6 +31,8 @@ A User Guide Example is provided in [./ug_example/](./ug_example/).
 
 Follow the instructions within the directory on how to compile and run the example on Windows or Linux.
 
+The example's `-group` option uses the utility library's `xhptdc8_update_config_for_grouping_mode` helper to prepare a grouping configuration before capture. The `-yamlentry` option demonstrates `xhptdc8_apply_yaml` for applying configuration values entered as YAML.
+See the [example options](ug_example/README.md#command-line-options) and the [utility library reference](util/README.md#using-the-utility-library).
 
 ## Notes
 The provided `/bin/xhptdc8_update_firmware` file is used only for Linux. To update firmware under Windows, please use `FirmwareGUI` supplied with the driver.

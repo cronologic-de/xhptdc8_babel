@@ -15,3 +15,26 @@ ug_example/bulid
 Debug
 Release
 *.vcxproj.user
+# Conan-generated local environments and CMake integration
+conanrun*.sh
+conanrun*.bat
+conanrun*.ps1
+conanbuild*.sh
+conanbuild*.bat
+conanbuild*.ps1
+deactivate_conan*.sh
+deactivate_conan*.bat
+deactivate_conan*.ps1
+conanvcvars*.bat
+conan_toolchain.cmake
+conandeps_legacy.cmake
+conanrun*.env
+conanbuild*.env
+conanvcvars*.sh
+conanvcvars*.ps1
+conanbuildinfo.cmake
+conan_paths.cmake
+conanbuildinfo.txt
+conaninfo.txt
+conanmanifest.txt
+deploy_manifest.txt
